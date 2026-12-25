@@ -5,5 +5,5 @@ __pycache__/
 .env
 crediai.db
 crediai.xlsx
-.crediai.tmp.xlsx
+.crediai.*.tmp.xlsx
 ~$*.xlsx

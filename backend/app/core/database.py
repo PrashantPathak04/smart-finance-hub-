@@ -5,6 +5,7 @@ from dataclasses import fields
 from datetime import datetime
 from pathlib import Path
 from typing import Any, TypeVar
+from uuid import uuid4
 
 from openpyxl import Workbook, load_workbook
 
@@ -54,8 +55,8 @@ class ExcelDatabase:
             if self.path.exists():
                 workbook = load_workbook(self.path)
                 try:
-                    self._ensure_sheets(workbook)
-                    self._save(workbook)
+                    if self._ensure_sheets(workbook):
+                        self._save(workbook)
                 finally:
                     workbook.close()
                 return
@@ -163,20 +164,24 @@ class ExcelDatabase:
             worksheet.append(SHEET_HEADERS[sheet_name])
         return workbook
 
-    def _ensure_sheets(self, workbook: Workbook) -> None:
+    def _ensure_sheets(self, workbook: Workbook) -> bool:
+        changed = False
         for sheet_name, headers in SHEET_HEADERS.items():
             if sheet_name not in workbook.sheetnames:
                 worksheet = workbook.create_sheet(sheet_name)
                 worksheet.append(headers)
+                changed = True
                 continue
             worksheet = workbook[sheet_name]
             actual_headers = tuple(cell.value for cell in worksheet[1][: len(headers)])
             if actual_headers == (None,) * len(headers):
                 worksheet.append(headers)
+                changed = True
             elif actual_headers != headers:
                 raise ValueError(
                     f"Unexpected headers in Excel sheet '{sheet_name}': {actual_headers!r}"
                 )
+        return changed
 
     def _copy_sqlite_data(self, workbook: Workbook, database_path: Path) -> None:
         database_uri = database_path.resolve().as_uri() + "?mode=ro"
@@ -244,10 +249,16 @@ class ExcelDatabase:
         return max(row_ids, default=0) + 1
 
     def _save(self, workbook: Workbook) -> None:
-        temporary_path = self.path.with_name(f".{self.path.stem}.tmp.xlsx")
+        temporary_path = self.path.with_name(f".{self.path.stem}.{uuid4().hex}.tmp.xlsx")
         try:
             workbook.save(temporary_path)
-            os.replace(temporary_path, self.path)
+            try:
+                os.replace(temporary_path, self.path)
+            except PermissionError as error:
+                raise PermissionError(
+                    f"Cannot update '{self.path}'. Close the workbook in Excel and verify "
+                    "that this folder is writable, then retry."
+                ) from error
         finally:
             if temporary_path.exists():
                 temporary_path.unlink()

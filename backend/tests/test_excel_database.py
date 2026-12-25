@@ -36,6 +36,27 @@ def test_user_records_persist_and_receive_ids(tmp_path):
     assert abs((loaded_user.created_at - user.created_at).total_seconds()) < 0.001
 
 
+def test_initialize_does_not_rewrite_a_valid_workbook(tmp_path, monkeypatch):
+    database = ExcelDatabase(tmp_path / "crediai.xlsx")
+
+    def unexpected_save(_workbook):
+        pytest.fail("valid workbook should not be rewritten during initialization")
+
+    monkeypatch.setattr(database, "_save", unexpected_save)
+    database.initialize()
+
+
+def test_write_reports_when_workbook_is_locked(tmp_path, monkeypatch):
+    database = ExcelDatabase(tmp_path / "crediai.xlsx")
+
+    def reject_replace(_source, _destination):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr("app.core.database.os.replace", reject_replace)
+    with pytest.raises(PermissionError, match="Close the workbook in Excel"):
+        database.insert(User(email="user@example.com", hashed_password="hashed"))
+
+
 def test_loan_and_repayments_are_written_together(tmp_path):
     database = ExcelDatabase(tmp_path / "crediai.xlsx")
     loan = Loan(user_id=1, amount=1000, term_months=2, interest_rate=0)
