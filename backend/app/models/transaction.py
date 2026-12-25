@@ -1,13 +1,12 @@
-from sqlalchemy import Column, Integer, Float, String, DateTime, ForeignKey
+from dataclasses import dataclass, field
 from datetime import datetime
-from app.core.database import Base
 
 
-class Transaction(Base):
-    __tablename__ = "transactions"
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    amount = Column(Float, nullable=False)
-    category = Column(String, nullable=True)
-    description = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+@dataclass
+class Transaction:
+    user_id: int
+    amount: float
+    category: str | None = None
+    description: str | None = None
+    created_at: datetime = field(default_factory=datetime.utcnow)
+    id: int = 0

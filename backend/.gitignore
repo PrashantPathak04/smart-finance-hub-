@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+crediai.db
+crediai.xlsx
+.crediai.tmp.xlsx
+~$*.xlsx

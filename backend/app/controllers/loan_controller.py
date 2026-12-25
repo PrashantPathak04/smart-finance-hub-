@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from app.core.database import ExcelDatabase
 from app.models.loan import Loan
 from app.models.repayment import RepaymentSchedule
 from app.schemas.loan import LoanCreate
@@ -6,28 +6,23 @@ from datetime import datetime, timedelta
 from typing import List
 
 
-def apply_for_loan(db: Session, user_id: int, loan_in: LoanCreate):
+def apply_for_loan(db: ExcelDatabase, user_id: int, loan_in: LoanCreate):
     loan = Loan(user_id=user_id, amount=loan_in.amount, term_months=loan_in.term_months, interest_rate=loan_in.interest_rate, status="Pending")
-    db.add(loan)
-    db.commit()
-    db.refresh(loan)
-    # generate EMI schedule
     schedule = generate_emi_schedule(loan.amount, loan.term_months, loan.interest_rate)
-    for item in schedule:
-        rp = RepaymentSchedule(loan_id=loan.id, due_date=item[0], amount=item[1])
-        db.add(rp)
-    db.commit()
+    repayments = [
+        RepaymentSchedule(loan_id=0, due_date=due_date, amount=amount)
+        for due_date, amount in schedule
+    ]
+    db.insert_loan_with_repayments(loan, repayments)
     return loan
 
 
-def change_loan_status(db: Session, loan_id: int, status: str):
-    loan = db.query(Loan).filter(Loan.id == loan_id).first()
+def change_loan_status(db: ExcelDatabase, loan_id: int, status: str):
+    loan = db.get(Loan, loan_id)
     if not loan:
         return None
     loan.status = status
-    db.commit()
-    db.refresh(loan)
-    return loan
+    return loan if db.update(loan) else None
 
 
 def generate_emi_schedule(amount: float, months: int, annual_rate: float) -> List[tuple]:

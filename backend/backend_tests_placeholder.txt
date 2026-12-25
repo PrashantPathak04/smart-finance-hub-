@@ -1,6 +1,0 @@
-This folder contains pytest tests under `app/tests`.
-Run tests with:
-
-```bash
-pytest -q
-```
