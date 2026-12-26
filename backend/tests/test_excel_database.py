@@ -7,6 +7,7 @@ import pytest
 
 from app.core.database import ExcelDatabase, get_db
 from app.main import app
+from app.models.expense import Expense, ExpenseItem
 from app.models.loan import Loan
 from app.models.repayment import RepaymentSchedule
 from app.models.user import User
@@ -75,6 +76,92 @@ def test_loan_and_repayments_are_written_together(tmp_path):
         assert workbook["repayments"].max_row == 3
     finally:
         workbook.close()
+
+
+def test_expense_and_items_use_separate_sheets_and_preserve_defaults(tmp_path):
+    database = ExcelDatabase(tmp_path / "expenses.xlsx")
+    expense = Expense(
+        user_id=1,
+        amount=12.5,
+        expense_date=datetime(2026, 12, 26),
+        merchant="Corner Shop",
+    )
+    database.insert(expense)
+
+    item = ExpenseItem(
+        expense_id=expense.id,
+        name="Coffee",
+        quantity=1,
+        unit_price=12.5,
+        line_total=12.5,
+    )
+    database.insert(item)
+
+    loaded_expense = database.get(Expense, expense.id)
+    loaded_items = database.filter(ExpenseItem, expense_id=expense.id)
+
+    assert loaded_expense is not None
+    assert loaded_expense.expense_date == expense.expense_date
+    assert loaded_expense.items == []
+    assert len(loaded_items) == 1
+    assert loaded_items[0].name == "Coffee"
+
+    migrated_expense = database._record_from_row(
+        Expense,
+        {
+            "id": 2,
+            "user_id": 1,
+            "amount": 12.5,
+            "expense_date": "2026-12-26T00:00:00",
+            "created_at": "2026-12-26T00:00:00",
+        },
+    )
+    assert migrated_expense.expense_date == expense.expense_date
+    assert migrated_expense.items == []
+
+    workbook = load_workbook(database.path, read_only=True, data_only=True)
+    try:
+        assert "items" not in [cell.value for cell in workbook["expenses"][1]]
+    finally:
+        workbook.close()
+
+
+def test_expense_endpoints_create_and_list_bill_items(api_client):
+    client, database = api_client
+
+    created = client.post(
+        "/expenses/?user_id=1",
+        json={
+            "amount": 9.5,
+            "expense_date": "2026-12-26T00:00:00",
+            "merchant": "Corner Shop",
+            "items": [
+                {
+                    "name": "Coffee",
+                    "quantity": 1,
+                    "unit_price": 4.5,
+                    "line_total": 4.5,
+                },
+                {
+                    "name": "Sandwich",
+                    "quantity": 1,
+                    "unit_price": 5.0,
+                    "line_total": 5.0,
+                },
+            ],
+        },
+    )
+
+    assert created.status_code == 200
+    bill = created.json()
+    assert len(bill["items"]) == 2
+    assert {item["expense_id"] for item in bill["items"]} == {bill["id"]}
+    assert database.get(Expense, bill["id"]) is not None
+    assert len(database.filter(ExpenseItem, expense_id=bill["id"])) == 2
+
+    listed = client.get("/expenses/?user_id=1")
+    assert listed.status_code == 200
+    assert listed.json()[0]["items"][0]["expense_id"] == bill["id"]
 
 
 def test_existing_sqlite_rows_are_migrated(tmp_path):

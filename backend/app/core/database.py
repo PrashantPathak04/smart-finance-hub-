@@ -14,6 +14,7 @@ from app.models.loan import Loan
 from app.models.repayment import RepaymentSchedule
 from app.models.transaction import Transaction
 from app.models.user import User
+from app.models.expense import Expense, ExpenseItem
 
 Record = TypeVar("Record")
 
@@ -29,6 +30,8 @@ TABLES = {
     "loans": Loan,
     "transactions": Transaction,
     "repayments": RepaymentSchedule,
+    "expenses": Expense,
+    "expense_items": ExpenseItem,
 }
 MODEL_TO_SHEET = {model: sheet for sheet, model in TABLES.items()}
 SHEET_HEADERS = {
@@ -36,8 +39,27 @@ SHEET_HEADERS = {
     "loans": ("id", "user_id", "amount", "term_months", "interest_rate", "status", "created_at"),
     "transactions": ("id", "user_id", "amount", "category", "description", "created_at"),
     "repayments": ("id", "loan_id", "due_date", "amount", "paid", "status"),
+    "expenses": (
+        "id",
+        "user_id",
+        "amount",
+        "expense_date",
+        "merchant",
+        "category",
+        "description",
+        "created_at",
+    ),
+    "expense_items": (
+        "id",
+        "expense_id",
+        "name",
+        "quantity",
+        "unit_price",
+        "line_total",
+        "category",
+    ),
 }
-DATETIME_FIELDS = {"created_at", "due_date"}
+DATETIME_FIELDS = {"created_at", "due_date", "expense_date"}
 BOOLEAN_FIELDS = {"is_active", "is_admin"}
 
 
@@ -120,6 +142,19 @@ class ExcelDatabase:
                 for repayment in repayments:
                     repayment.loan_id = loan.id
                 self._append_records(workbook, [loan, *repayments])
+                self._save(workbook)
+            finally:
+                workbook.close()
+
+    def insert_expense_with_items(self, expense: Expense, items: list[ExpenseItem]) -> None:
+        with self._lock:
+            workbook = load_workbook(self.path)
+            try:
+                expense.id = self._next_id(workbook["expenses"])
+                expense.items = items
+                for item in items:
+                    item.expense_id = expense.id
+                self._append_records(workbook, [expense, *items])
                 self._save(workbook)
             finally:
                 workbook.close()
@@ -208,7 +243,9 @@ class ExcelDatabase:
     def _record_from_row(self, model: type[Record], values: dict[str, Any]) -> Record:
         normalized = {}
         for item in fields(model):
-            value = values.get(item.name)
+            if item.name not in values:
+                continue
+            value = values[item.name]
             if value is not None and item.name in DATETIME_FIELDS and isinstance(value, str):
                 value = datetime.fromisoformat(value)
             elif value is not None and item.name in BOOLEAN_FIELDS:
