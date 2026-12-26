@@ -4,6 +4,14 @@ import { useAppContext } from '@/context/AppContext';
 
 export default function SettingsPage() {
   const { user, theme, setTheme } = useAppContext();
+  const fullName = user?.full_name || '';
+  const avatar = fullName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
 
   return (
     <AppLayout title="Settings">
@@ -12,21 +20,21 @@ export default function SettingsPage() {
           <SectionHeader title="Profile management" />
           <div className="space-y-4">
             <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-xl font-bold text-white">{user.avatar}</div>
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-xl font-bold text-white">{avatar}</div>
               <div>
-                <div className="text-lg font-bold">{user.name}</div>
-                <div className="text-sm text-slate-500">{user.email}</div>
+                <div className="text-lg font-bold">{fullName || user?.email}</div>
+                <div className="text-sm text-slate-500">{user?.email}</div>
               </div>
             </div>
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">Full name</label>
-              <input defaultValue={user.name} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" />
+              <input value={fullName} readOnly className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" />
             </div>
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">Email</label>
-              <input defaultValue={user.email} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" />
+              <input value={user?.email || ''} readOnly className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" />
             </div>
-            <button className="w-full rounded-xl bg-brand-600 px-4 py-3 font-semibold text-white">Save profile</button>
+            <p className="text-sm text-slate-500">Profile updates are not available yet.</p>
           </div>
         </div>
 

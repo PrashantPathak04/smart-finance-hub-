@@ -13,6 +13,7 @@ from app.models.repayment import RepaymentSchedule
 from app.schemas.expense import ExpenseCreate
 from app.models.user import User
 from app.services.expense_agent import create_expense_save_agent, create_expense_save_tool
+from app.services.expense_agent import ExpenseDraft, ExpenseExtractionDraft
 
 
 @pytest.fixture
@@ -24,6 +25,18 @@ def api_client(tmp_path):
             yield client, database
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+def authenticated_headers(client, email="user@example.com"):
+    client.post(
+        "/users/",
+        json={"email": email, "full_name": "Test User", "password": "secure-password"},
+    )
+    login = client.post(
+        "/auth/login",
+        data={"username": email, "password": "secure-password"},
+    )
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
 
 
 def test_user_records_persist_and_receive_ids(tmp_path):
@@ -128,8 +141,9 @@ def test_expense_and_items_use_separate_sheets_and_preserve_defaults(tmp_path):
         workbook.close()
 
 
-def test_expense_list_endpoint_returns_bill_items(api_client):
+def test_expense_list_endpoint_returns_only_authenticated_user_bill_items(api_client):
     client, database = api_client
+    headers = authenticated_headers(client)
     bill = Expense(user_id=1, amount=9.5, expense_date=datetime(2026, 12, 26))
     items = [
         ExpenseItem(expense_id=0, name="Coffee", quantity=1, unit_price=4.5, line_total=4.5),
@@ -137,14 +151,73 @@ def test_expense_list_endpoint_returns_bill_items(api_client):
     ]
     database.insert_expense_with_items(bill, items)
 
-    listed = client.get("/expenses/?user_id=1")
+    assert client.get("/expenses/").status_code == 401
+    listed = client.get("/expenses/", headers=headers)
     assert listed.status_code == 200
     response_bill = listed.json()[0]
     assert response_bill["id"] == bill.id
     assert len(response_bill["items"]) == 2
     assert {item["expense_id"] for item in response_bill["items"]} == {bill.id}
 
-    assert client.post("/expenses/?user_id=1", json={}).status_code == 405
+    assert client.post("/expenses/", headers=headers, json={}).status_code == 405
+
+
+def test_expense_extract_requires_auth_and_returns_extraction_draft(api_client, monkeypatch):
+    client, _ = api_client
+    headers = authenticated_headers(client)
+    expected_draft = ExpenseExtractionDraft(
+        expenses=[
+            ExpenseDraft(
+                amount=12.5,
+                expense_date="2026-12-26",
+                merchant="Corner Shop",
+            )
+        ]
+    )
+    monkeypatch.setattr(
+        "app.routes.expenses.extract_document_text",
+        lambda filename, content: "Corner Shop total 12.50",
+    )
+    monkeypatch.setattr(
+        "app.routes.expenses.extract_expenses",
+        lambda document_text: expected_draft,
+    )
+
+    upload = {"file": ("bill.pdf", b"%PDF-test", "application/pdf")}
+    assert client.post("/expenses/extract", files=upload).status_code == 401
+    response = client.post("/expenses/extract", headers=headers, files=upload)
+
+    assert response.status_code == 200
+    assert response.json()["expenses"][0]["merchant"] == "Corner Shop"
+    assert response.json()["expenses"][0]["amount"] == 12.5
+
+
+def test_expense_confirm_saves_reviewed_bill_for_authenticated_user(api_client):
+    client, database = api_client
+    headers = authenticated_headers(client)
+
+    response = client.post(
+        "/expenses/confirm",
+        headers=headers,
+        json={
+            "amount": 7.5,
+            "expense_date": "2026-12-26T00:00:00",
+            "merchant": "Cafe",
+            "items": [
+                {
+                    "name": "Tea",
+                    "quantity": 1,
+                    "unit_price": 7.5,
+                    "line_total": 7.5,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["user_id"] == 1
+    assert response.json()["items"][0]["name"] == "Tea"
+    assert len(database.all(Expense)) == 1
 
 
 def test_expense_save_tool_requires_confirmation_and_saves_once(tmp_path):
@@ -234,6 +307,34 @@ def test_user_creation_and_login_use_excel_storage(api_client):
     )
     assert login.status_code == 200
     assert login.json()["access_token"]
+    current_user = client.get(
+        "/auth/me",
+        headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+    )
+    assert current_user.status_code == 200
+    assert current_user.json()["email"] == "user@example.com"
+
+
+def test_user_creation_reports_locked_workbook_as_service_unavailable(api_client, monkeypatch):
+    client, database = api_client
+
+    def reject_save(_workbook):
+        raise PermissionError(
+            "Cannot update the workbook. Close it in Excel and retry."
+        )
+
+    monkeypatch.setattr(database, "_save", reject_save)
+    response = client.post(
+        "/users/",
+        json={
+            "email": "locked@example.com",
+            "full_name": "Locked Workbook",
+            "password": "secure-password",
+        },
+    )
+
+    assert response.status_code == 503
+    assert "Close it in Excel" in response.json()["detail"]
 
 
 def test_loan_and_transaction_endpoints_write_excel_rows(api_client):

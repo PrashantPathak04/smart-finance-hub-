@@ -17,6 +17,21 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 Open <http://127.0.0.1:8000/docs> for the API docs.
 
+## Frontend login and expense upload
+
+Start the frontend from `frontend` with `npm run dev`. By default it calls
+`http://127.0.0.1:8000`; set `NEXT_PUBLIC_API_BASE_URL` before starting Next.js
+to use a different backend URL. The backend allows `http://localhost:3000` by
+default; set `FRONTEND_ORIGIN` in the backend `.env` if the frontend uses a
+different origin.
+
+The expense page accepts PDF, JPG, JPEG, and PNG files up to 10 MB. Scanned
+documents use the Tesseract executable in addition to the Python dependencies
+installed from `requirements.txt`. Install Tesseract separately and make sure
+its executable is available on `PATH`. Text-based PDFs do not require OCR.
+Uploads are extracted into editable drafts and are saved only after the user
+confirms them.
+
 ## Local expense draft agent
 
 Install and start Ollama, then download the configured model:

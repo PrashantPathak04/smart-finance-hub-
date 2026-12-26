@@ -1,18 +1,31 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useState } from 'react';
+import { useAppContext } from '@/context/AppContext';
 
 export default function SignupPage() {
   const router = useRouter();
-  const [form, setForm] = useState({ name: '', email: '', password: '', company: '' });
+  const { signup } = useAppContext();
+  const [form, setForm] = useState({ full_name: '', email: '', password: '' });
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    router.push('/dashboard');
+    setError('');
+    setSubmitting(true);
+    try {
+      await signup(form);
+      router.replace('/dashboard');
+    } catch (signupError) {
+      setError(signupError.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -39,28 +52,22 @@ export default function SignupPage() {
 
             <form onSubmit={handleSubmit} className="mt-8 space-y-4">
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">Full name</label>
-                <input name="name" value={form.name} onChange={handleChange} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" placeholder="Aisha Khan" />
+                <label htmlFor="full_name" className="mb-2 block text-sm font-medium text-slate-700">Full name</label>
+                <input id="full_name" name="full_name" autoComplete="name" required value={form.full_name} onChange={handleChange} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" placeholder="Aisha Khan" />
               </div>
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">Email</label>
-                <input name="email" type="email" value={form.email} onChange={handleChange} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" placeholder="name@credi.ai" />
+                <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-700">Email</label>
+                <input id="email" name="email" type="email" autoComplete="email" required value={form.email} onChange={handleChange} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" placeholder="name@credi.ai" />
               </div>
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">Company</label>
-                <input name="company" value={form.company} onChange={handleChange} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" placeholder="BluePeak Capital" />
-              </div>
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">Password</label>
-                <input name="password" type="password" value={form.password} onChange={handleChange} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" placeholder="••••••••" />
+                <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-700">Password</label>
+                <input id="password" name="password" type="password" autoComplete="new-password" required value={form.password} onChange={handleChange} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" placeholder="••••••••" />
               </div>
 
-              <button type="submit" className="w-full rounded-xl bg-brand-600 px-4 py-3 font-semibold text-white">
-                Create account
-              </button>
+              {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-              <button type="button" className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-700">
-                Continue with Google
+              <button type="submit" disabled={submitting} className="w-full rounded-xl bg-brand-600 px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">
+                {submitting ? 'Creating account…' : 'Create account'}
               </button>
 
               <p className="text-center text-sm text-slate-600">

@@ -1,18 +1,46 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAppContext } from '@/context/AppContext';
 
 export default function LoginPage() {
   const router = useRouter();
+  const { login, user, authReady, authError } = useAppContext();
   const [form, setForm] = useState({ email: '', password: '' });
+  const [rememberMe, setRememberMe] = useState(false);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (authReady && user) {
+      const requestedPath = typeof router.query.next === 'string' ? router.query.next : '';
+      const nextPath = requestedPath.startsWith('/') && !requestedPath.startsWith('//')
+        ? requestedPath
+        : '/dashboard';
+      router.replace(nextPath);
+    }
+  }, [authReady, user, router]);
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    router.push('/dashboard');
+    setError('');
+    setSubmitting(true);
+    try {
+      await login({ ...form, rememberMe });
+      const requestedPath = typeof router.query.next === 'string' ? router.query.next : '';
+      const nextPath = requestedPath.startsWith('/') && !requestedPath.startsWith('//')
+        ? requestedPath
+        : '/dashboard';
+      router.replace(nextPath);
+    } catch (loginError) {
+      setError(loginError.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -47,10 +75,13 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700">Email</label>
+              <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-700">Email</label>
               <input
+                id="email"
                 name="email"
                 type="email"
+                autoComplete="email"
+                required
                 value={form.email}
                 onChange={handleChange}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
@@ -59,10 +90,13 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700">Password</label>
+              <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-700">Password</label>
               <input
+                id="password"
                 name="password"
                 type="password"
+                autoComplete="current-password"
+                required
                 value={form.password}
                 onChange={handleChange}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
@@ -72,17 +106,27 @@ export default function LoginPage() {
 
             <div className="flex items-center justify-between text-sm">
               <label className="flex items-center gap-2 text-slate-600">
-                <input type="checkbox" /> Remember me
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(event) => setRememberMe(event.target.checked)}
+                /> Remember me
               </label>
               <Link href="/auth/forgot-password" className="font-medium text-brand-600">Forgot password?</Link>
             </div>
 
-            <button type="submit" className="w-full rounded-xl bg-brand-600 px-4 py-3 font-semibold text-white shadow-soft transition hover:bg-brand-700">
-              Sign in
-            </button>
+            {(error || authError) && (
+              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                {error || authError}
+              </p>
+            )}
 
-            <button type="button" className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50">
-              Continue with Google
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-xl bg-brand-600 px-4 py-3 font-semibold text-white shadow-soft transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {submitting ? 'Signing in…' : 'Sign in'}
             </button>
 
             <p className="text-center text-sm text-slate-600">

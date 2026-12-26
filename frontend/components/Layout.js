@@ -1,18 +1,42 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { useEffect } from 'react';
 import { useAppContext } from '@/context/AppContext';
 
 const navItems = [
   { label: 'Dashboard', href: '/dashboard', icon: '▣' },
   { label: 'Loans', href: '/loans', icon: '◫' },
   { label: 'Transactions', href: '/transactions', icon: '⇄' },
+  { label: 'Expenses', href: '/expenses', icon: '↥' },
   { label: 'AI Advisor', href: '/ai-advisor', icon: '✦' },
   { label: 'Settings', href: '/settings', icon: '⚙' },
 ];
 
 export function AppLayout({ children, title = 'CrediAI' }) {
   const router = useRouter();
-  const { user, theme, setTheme } = useAppContext();
+  const { user, theme, setTheme, authReady, logout } = useAppContext();
+
+  useEffect(() => {
+    if (authReady && !user) {
+      router.replace({ pathname: '/auth/login', query: { next: router.asPath } });
+    }
+  }, [authReady, user, router]);
+
+  if (!authReady || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-600">
+        Checking your session…
+      </div>
+    );
+  }
+
+  const displayName = user.full_name || user.email;
+  const avatar = displayName
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
 
   return (
     <div className={`min-h-screen ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
@@ -76,12 +100,22 @@ export function AppLayout({ children, title = 'CrediAI' }) {
                 </button>
                 <button className="relative rounded-full bg-slate-100 p-2 text-slate-600">🔔 <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500"></span></button>
                 <div className="flex items-center gap-3 rounded-full border border-slate-200 bg-slate-50 px-2 py-1.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">{user.avatar}</div>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">{avatar}</div>
                   <div className="hidden sm:block">
-                    <div className="text-sm font-semibold">{user.name}</div>
-                    <div className="text-[11px] text-slate-400">{user.role}</div>
+                      <div className="text-sm font-semibold">{displayName}</div>
+                      <div className="text-[11px] text-slate-400">{user.is_admin ? 'Administrator' : user.email}</div>
                   </div>
                 </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout();
+                      router.replace('/auth/login');
+                    }}
+                    className="rounded-full border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+                  >
+                    Sign out
+                  </button>
               </div>
             </div>
           </header>

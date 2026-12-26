@@ -9,27 +9,29 @@ flowchart LR
   end
 
   subgraph Frontend["Frontend — Next.js Pages Router"]
-    Pages["Pages<br/>Home · Dashboard · Loans · Transactions<br/>AI Advisor · Settings · Auth"]
+    Pages["Pages<br/>Home · Dashboard · Loans · Transactions<br/>Expenses · AI Advisor · Settings · Auth"]
     UI["Shared UI<br/>Layout · StatCard · SectionHeader"]
-    Context["AppContext<br/>mock user + theme"]
+    Context["AppContext<br/>JWT session + theme"]
     Fixtures["Page-local sample data"]
-    MockApi["services/api.js<br/>canned mock responses"]
+    Api["services/api.js<br/>HTTP auth + expense calls"]
     Pages --> UI
     Pages --> Context
     Pages --> Fixtures
-    MockApi -. "not currently called by pages" .-> Pages
+    Pages --> Api
   end
 
   subgraph Backend["Backend — FastAPI"]
     App["app.main<br/>FastAPI application"]
-    Routes["Route modules<br/>auth · users · loans<br/>transactions · ml"]
+    Routes["Route modules<br/>auth · users · expenses<br/>loans · transactions · ml"]
     Controllers["Controllers<br/>request/business logic"]
     Schemas["Pydantic schemas"]
     Models["Dataclass records"]
     Security["Password hashing<br/>JWT creation/verification"]
+    OCR["PDF text + image OCR"]
+    Agent["Local Ollama<br/>draft extraction"]
     ML["ML service<br/>demo placeholder predictions"]
     Store["ExcelDatabase<br/>openpyxl + in-process lock"]
-    Workbook["crediai.xlsx<br/>users · loans · transactions · repayments"]
+    Workbook["crediai.xlsx<br/>users · loans · transactions · repayments<br/>expenses · expense_items"]
     Legacy["crediai.db<br/>one-time migration source"]
 
     App --> Routes
@@ -39,30 +41,40 @@ flowchart LR
     Controllers --> Security
     Controllers --> ML
     Controllers --> Store
+    Routes --> OCR
+    OCR --> Agent
+    Routes --> Store
     Store --> Workbook
     Legacy -. "copied only when workbook is absent" .-> Store
   end
 
   Visitor --> Pages
-  Pages -. "live HTTP integration is not wired yet" .-> App
+  Api --> App
 ```
 
 ## Frontend
 
 - **Stack:** Next.js Pages Router, React, Tailwind CSS, and Recharts.
-- **Pages:** `/`, `/dashboard`, `/loans`, `/transactions`, `/ai-advisor`,
-  `/settings`, and `/auth/{login,signup,forgot-password}`.
+- **Pages:** `/`, `/dashboard`, `/loans`, `/transactions`, `/expenses`,
+  `/ai-advisor`, `/settings`, and `/auth/{login,signup,forgot-password}`.
 - **Shared UI/state:** `components/` contains the layout and reusable cards;
-  `context/AppContext.js` holds demo user and theme state.
-- **Data:** most page data is hard-coded. `services/api.js` returns mock
-  promises and is not currently used by the pages. Login and signup navigate
-  to the dashboard without calling the backend.
+  `context/AppContext.js` resolves the current user from a JWT and manages
+  theme state. Protected pages redirect to login when there is no valid token.
+- **Live calls:** `services/api.js` connects login, signup, current-user lookup,
+  expense listing, draft extraction, and confirmed expense saving to FastAPI.
+  Configure `NEXT_PUBLIC_API_BASE_URL` when the backend is not at
+  `http://127.0.0.1:8000`.
+- **Expense flow:** upload a PDF/JPG/JPEG/PNG (up to 10 MB), edit the extracted
+  draft, then explicitly confirm it. The browser does not persist the uploaded
+  file. The rest of the finance dashboard remains sample data.
 
 ## Backend
 
 - **Stack:** FastAPI routes delegate to controller functions; Pydantic schemas
   validate API input/output, and dataclass records represent stored entities.
-- **Routes:** `/auth/login`, `/users/`, `/loans/`, `/transactions/`, and `/ml/`.
+- **Routes:** `/auth/login`, `/auth/me`, `/users/`, `/expenses/`,
+  `/expenses/extract`, `/expenses/confirm`, `/loans/`, `/transactions/`, and
+  `/ml/`.
 - **Authentication:** passwords are hashed with Passlib/bcrypt; login issues
   JWTs using `python-jose`.
 - **ML endpoints:** credit-score, fraud, and approval endpoints currently
@@ -90,8 +102,8 @@ for financial data.
 
 ## Current integration gap
 
-The frontend is a visual prototype and does not send requests to FastAPI yet.
-To connect it, replace the mock API functions with HTTP calls, configure the
-backend URL and CORS policy, then wire login, signup, dashboard, loans, and
-transactions pages to their corresponding endpoints. The ML pages also need a
-real model/service before they can provide production predictions.
+Authentication and expense upload/review/save are connected to FastAPI.
+Dashboard, loans, transactions, AI advisor, and most settings content still
+use sample data. The ML endpoints also need a real model/service before they
+can provide production predictions. Logout clears the browser token; JWT
+revocation and password reset are not implemented server-side.

@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
     OLLAMA_MODEL: str = "qwen2.5:7b"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    FRONTEND_ORIGIN: str = "http://localhost:3000"
 
     model_config = SettingsConfigDict(env_file=".env")
 
