@@ -5,7 +5,7 @@ from app.schemas.expense import ExpenseCreate
 
 def create_expense(db: ExcelDatabase, user_id: int, expense_in: ExpenseCreate) -> Expense:
     items = [
-        ExpenseItem(expense_id=0, **item.dict())
+        ExpenseItem(expense_id=0, **item.model_dump())
         for item in expense_in.items
     ]
     expense = Expense(

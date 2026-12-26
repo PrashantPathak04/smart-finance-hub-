@@ -10,7 +10,9 @@ from app.main import app
 from app.models.expense import Expense, ExpenseItem
 from app.models.loan import Loan
 from app.models.repayment import RepaymentSchedule
+from app.schemas.expense import ExpenseCreate
 from app.models.user import User
+from app.services.expense_agent import create_expense_save_agent, create_expense_save_tool
 
 
 @pytest.fixture
@@ -162,6 +164,47 @@ def test_expense_endpoints_create_and_list_bill_items(api_client):
     listed = client.get("/expenses/?user_id=1")
     assert listed.status_code == 200
     assert listed.json()[0]["items"][0]["expense_id"] == bill["id"]
+
+
+def test_expense_save_tool_requires_confirmation_and_saves_once(tmp_path):
+    database = ExcelDatabase(tmp_path / "agent-expenses.xlsx")
+    expense = ExpenseCreate(
+        amount=7.5,
+        expense_date=datetime(2026, 12, 26),
+        merchant="Cafe",
+        items=[
+            {
+                "name": "Tea",
+                "quantity": 1,
+                "unit_price": 7.5,
+                "line_total": 7.5,
+            }
+        ],
+    )
+
+    with pytest.raises(PermissionError, match="reviewed and confirmed"):
+        create_expense_save_tool(
+            database,
+            user_id=1,
+            confirmed_expense=expense,
+            user_confirmed=False,
+        )
+
+    save_tool = create_expense_save_tool(
+        database,
+        user_id=1,
+        confirmed_expense=expense,
+        user_confirmed=True,
+    )
+    save_agent = create_expense_save_agent(save_tool)
+    first_result = save_tool.invoke({})
+    second_result = save_tool.invoke({})
+
+    assert save_agent is not None
+    assert first_result == second_result
+    assert first_result["items"][0]["expense_id"] == first_result["id"]
+    assert len(database.all(Expense)) == 1
+    assert len(database.all(ExpenseItem)) == 1
 
 
 def test_existing_sqlite_rows_are_migrated(tmp_path):

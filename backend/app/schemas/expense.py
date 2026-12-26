@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ExpenseItemCreate(BaseModel):
@@ -24,6 +24,7 @@ class ExpenseCreate(BaseModel):
 class ExpenseItemRead(ExpenseItemCreate):
     id: int
     expense_id: int
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ExpenseRead(BaseModel):
@@ -36,6 +37,4 @@ class ExpenseRead(BaseModel):
     description: Optional[str] = None
     created_at: datetime
     items: List[ExpenseItemRead]
-
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
