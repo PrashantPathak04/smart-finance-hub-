@@ -128,42 +128,23 @@ def test_expense_and_items_use_separate_sheets_and_preserve_defaults(tmp_path):
         workbook.close()
 
 
-def test_expense_endpoints_create_and_list_bill_items(api_client):
+def test_expense_list_endpoint_returns_bill_items(api_client):
     client, database = api_client
-
-    created = client.post(
-        "/expenses/?user_id=1",
-        json={
-            "amount": 9.5,
-            "expense_date": "2026-12-26T00:00:00",
-            "merchant": "Corner Shop",
-            "items": [
-                {
-                    "name": "Coffee",
-                    "quantity": 1,
-                    "unit_price": 4.5,
-                    "line_total": 4.5,
-                },
-                {
-                    "name": "Sandwich",
-                    "quantity": 1,
-                    "unit_price": 5.0,
-                    "line_total": 5.0,
-                },
-            ],
-        },
-    )
-
-    assert created.status_code == 200
-    bill = created.json()
-    assert len(bill["items"]) == 2
-    assert {item["expense_id"] for item in bill["items"]} == {bill["id"]}
-    assert database.get(Expense, bill["id"]) is not None
-    assert len(database.filter(ExpenseItem, expense_id=bill["id"])) == 2
+    bill = Expense(user_id=1, amount=9.5, expense_date=datetime(2026, 12, 26))
+    items = [
+        ExpenseItem(expense_id=0, name="Coffee", quantity=1, unit_price=4.5, line_total=4.5),
+        ExpenseItem(expense_id=0, name="Sandwich", quantity=1, unit_price=5.0, line_total=5.0),
+    ]
+    database.insert_expense_with_items(bill, items)
 
     listed = client.get("/expenses/?user_id=1")
     assert listed.status_code == 200
-    assert listed.json()[0]["items"][0]["expense_id"] == bill["id"]
+    response_bill = listed.json()[0]
+    assert response_bill["id"] == bill.id
+    assert len(response_bill["items"]) == 2
+    assert {item["expense_id"] for item in response_bill["items"]} == {bill.id}
+
+    assert client.post("/expenses/?user_id=1", json={}).status_code == 405
 
 
 def test_expense_save_tool_requires_confirmation_and_saves_once(tmp_path):
