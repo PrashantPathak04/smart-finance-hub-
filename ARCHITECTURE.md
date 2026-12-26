@@ -27,8 +27,8 @@ flowchart LR
     Schemas["Pydantic schemas"]
     Models["Dataclass records"]
     Security["Password hashing<br/>JWT creation/verification"]
-    OCR["PDF text + image OCR"]
-    Agent["Local Ollama<br/>draft extraction"]
+    Render["PDF pages rendered<br/>as images"]
+    Agent["Local vision model<br/>draft extraction"]
     ML["ML service<br/>demo placeholder predictions"]
     Store["ExcelDatabase<br/>openpyxl + in-process lock"]
     Workbook["crediai.xlsx<br/>users · loans · transactions · repayments<br/>expenses · expense_items"]
@@ -41,8 +41,8 @@ flowchart LR
     Controllers --> Security
     Controllers --> ML
     Controllers --> Store
-    Routes --> OCR
-    OCR --> Agent
+    Routes --> Render
+    Render --> Agent
     Routes --> Store
     Store --> Workbook
     Legacy -. "copied only when workbook is absent" .-> Store
@@ -65,8 +65,10 @@ flowchart LR
   Configure `NEXT_PUBLIC_API_BASE_URL` when the backend is not at
   `http://127.0.0.1:8000`.
 - **Expense flow:** upload a PDF/JPG/JPEG/PNG (up to 10 MB), edit the extracted
-  draft, then explicitly confirm it. The browser does not persist the uploaded
-  file. The rest of the finance dashboard remains sample data.
+  draft, then explicitly confirm it. PDF pages and uploaded images go directly
+  to the local vision model; a separate OCR executable is not used. The browser
+  does not persist the uploaded file. The rest of the finance dashboard remains
+  sample data.
 
 ## Backend
 

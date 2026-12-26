@@ -25,28 +25,26 @@ to use a different backend URL. The backend allows `http://localhost:3000` by
 default; set `FRONTEND_ORIGIN` in the backend `.env` if the frontend uses a
 different origin.
 
-The expense page accepts PDF, JPG, JPEG, and PNG files up to 10 MB. Scanned
-documents use the Tesseract executable in addition to the Python dependencies
-installed from `requirements.txt`. Install Tesseract separately and make sure
-its executable is available on `PATH`. Text-based PDFs do not require OCR.
-Uploads are extracted into editable drafts and are saved only after the user
-confirms them.
+The expense page accepts PDF, JPG, JPEG, and PNG files up to 10 MB. PDF pages
+are rendered as images and passed with image uploads directly to the configured
+vision model; no separate OCR executable is used. Uploads are extracted into
+editable drafts and are saved only after the user confirms them.
 
 ## Local expense draft agent
 
 Install and start Ollama, then download the configured model:
 
 ```powershell
-ollama pull qwen2.5:7b
+ollama pull gemma4:26b
 ```
 
 Optionally set `OLLAMA_MODEL` and `OLLAMA_BASE_URL` in `.env`. The defaults are
-`qwen2.5:7b` and `http://localhost:11434`.
+`gemma4:26b` and `http://localhost:11434`. The configured model must support
+image inputs.
 
-`app.services.expense_agent.extract_expenses(document_text)` accepts text that
-has already been extracted from a bill or statement and returns draft expenses.
-It does not read files or save expenses; review the returned drafts before
-passing them to the expense API.
+`app.services.expense_agent.extract_expenses(images)` accepts document images
+and returns structured draft expenses. It does not save expenses; review the
+returned drafts before passing them to the expense API.
 
 For an explicitly confirmed bill, `create_expense_save_tool` binds the reviewed
 bill and user ID into a save tool. Pass it to `create_expense_save_agent` only

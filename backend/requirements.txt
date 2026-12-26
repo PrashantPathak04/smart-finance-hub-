@@ -14,5 +14,4 @@ httpx==0.29.0
 langchain==1.7.1
 langchain-ollama==1.2.0
 PyMuPDF==2.3
-pytesseract==0.3.13
 Pillow==13.0.0

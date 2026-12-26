@@ -6,7 +6,7 @@ from app.core.auth import get_current_user
 from app.core.database import ExcelDatabase, get_db
 from app.models.user import User
 from app.schemas.expense import ExpenseCreate, ExpenseRead
-from app.services.document_text import OCRUnavailableError, extract_document_text
+from app.services.document_images import load_document_images
 from app.services.expense_agent import (
     ExpenseExtractionDraft,
     create_expense_save_tool,
@@ -36,14 +36,12 @@ async def extract_uploaded_expenses(
         raise HTTPException(status_code=413, detail="File size must not exceed 10 MB.")
 
     try:
-        document_text = extract_document_text(file.filename or "", content)
-    except OCRUnavailableError as error:
-        raise HTTPException(status_code=503, detail=str(error)) from error
+        document_images = load_document_images(file.filename or "", content)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
     try:
-        return extract_expenses(document_text)
+        return extract_expenses(document_images)
     except httpx.ConnectError as error:
         raise HTTPException(
             status_code=503,

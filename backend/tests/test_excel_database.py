@@ -175,12 +175,12 @@ def test_expense_extract_requires_auth_and_returns_extraction_draft(api_client, 
         ]
     )
     monkeypatch.setattr(
-        "app.routes.expenses.extract_document_text",
-        lambda filename, content: "Corner Shop total 12.50",
+        "app.routes.expenses.load_document_images",
+        lambda filename, content: [("image/png", b"document-image")],
     )
     monkeypatch.setattr(
         "app.routes.expenses.extract_expenses",
-        lambda document_text: expected_draft,
+        lambda document_images: expected_draft,
     )
 
     upload = {"file": ("bill.pdf", b"%PDF-test", "application/pdf")}

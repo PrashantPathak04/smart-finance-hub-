@@ -166,8 +166,8 @@ export default function ExpensesPage() {
         <section className="card p-5 md:p-6">
           <SectionHeader title="Upload a bill or statement" />
           <p className="mb-5 text-sm text-slate-500">
-            Extract a draft from a PDF or image, review and edit every value, then confirm to save it.
-            Files are processed for extraction and are not saved.
+            The vision model reads the PDF or image and creates a draft. Review and edit every value,
+            then confirm to save it. Files are processed for extraction and are not saved.
           </p>
           <form onSubmit={handleExtract} className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
